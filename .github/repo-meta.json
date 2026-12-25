@@ -1,0 +1,12 @@
+{
+	"_note": "The repo's About box, kept in code (factory#317): the description is the plugin's one-liner, identical in README.md, readme.txt and the website's plugin page (website#111). Applied to the repo settings by hand until the repo-meta workflow exists.",
+	"description": "Find which plugin causes a problem by switching plugins off in halves, for your own session only. Nothing is saved, so visitors never see it.",
+	"homepage": "https://performantweb.com/plugins/plugin-conflict-finder",
+	"topics": [
+		"wordpress",
+		"wordpress-plugin",
+		"troubleshooting",
+		"plugin-conflict",
+		"debugging"
+	]
+}
