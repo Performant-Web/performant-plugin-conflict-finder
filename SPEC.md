@@ -257,9 +257,9 @@ Time budgets are measured nightly or at release, not as a PR gate (DECISIONS row
 | --- | --- | --- |
 | §6.1, P1, F2 | e2e, `tests/e2e/never-writes-plugin-list.spec.ts` | Through a whole test, and with a plugin that calls `update_option('active_plugins')`, the stored value is byte-identical before and after |
 | §6.3, F2 | e2e, `tests/e2e/other-users-unaffected.spec.ts` | A second browser context, and a logged-out visitor, load the saved plugin set at every step |
-| F2 | unit, `tests/unit/BisectTest.php` | For every suspect count 1 to 64 and every single culprit, the culprit is found within the stated number of levels; for two required plugins the result is "needs two plugins together"; "all off still broken" gives "not a plugin" |
+| F2 | unit, `tests/phpunit/Search/BisectTest.php` | For every suspect count 1 to 64 and every single culprit, the culprit is found within the stated number of levels; with one culprit in each half the result is "needs two plugins together"; "all off still broken" gives "not a plugin" |
 | F2 | e2e, `tests/e2e/find-the-plugin.spec.ts` | With a fixture plugin that echoes a marker or throws, the test names it using only the answer buttons |
-| F3, P5 | unit, `tests/unit/DependenciesTest.php` | No step ever puts a dependent on with its required plugin off, for chains, diamonds and a plugin that requires a missing one |
+| F3, P5 | unit, `tests/phpunit/Plugins/DependenciesTest.php` | No step ever puts a dependent on with its required plugin off, for chains, diamonds and a plugin that requires a missing one |
 | F3 | e2e, `tests/e2e/refuse-when-pending.spec.ts` | A pending plugin update or a lower stored `db_version` disables the start with the reason |
 | F3 | e2e, `tests/e2e/actions-refused-during-test.spec.ts` | Plugin install, update, activate, deactivate, delete, theme switch and core update are refused during a test |
 | P2, P3, F4 | e2e, `tests/e2e/exit.spec.ts` | The banner is on every admin screen and the admin-bar item is on the front end; the end URL ends the test with no screen; logout ends it; the cookie expires with the clock moved one hour; an editor never sees the banner |
@@ -269,7 +269,7 @@ Time budgets are measured nightly or at release, not as a PR gate (DECISIONS row
 | F2 | e2e, `tests/e2e/cache-bypass.spec.ts` | With a page cache active, a test request is not served from, and not stored in, the cache |
 | §6.9 | e2e, the org zero-outbound test | No outside request on any page load or action |
 | F6 | e2e, `tests/e2e/lifecycle.spec.ts` | Deactivate removes the file and ends tests; uninstall passes the leftover scan; an orphaned loader does nothing |
-| F5 | unit, `tests/unit/NoteTest.php` | The note contains none of: an email, a path, a URL past the host, an option value |
+| F5 | unit, `tests/phpunit/Report/NoteTest.php` | The note contains none of: an email, a path, a URL past the host, an option value |
 | P4 | e2e, `tests/e2e/no-data-change.spec.ts` | A database comparison before and after a whole test shows only our options changed |
 
 Edge cases to test: zero or one active plugins; 200 active plugins; a plugin with a missing dependency; a must-use plugin that breaks; the tester's own login plugin as a suspect (offer "keep on"); a fatal on the very first step; two tabs of the same test; a cookie from a deleted test; multisite with a network-active suspect; a read-only `mu-plugins` folder; a site where `wp-content` is relocated (`WPMU_PLUGIN_DIR`).
