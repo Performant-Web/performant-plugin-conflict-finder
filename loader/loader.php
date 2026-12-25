@@ -223,7 +223,13 @@ if ( ! function_exists( 'perfconflict_loader_check_user' ) ) {
 		perfconflict_loader_end();
 		$uri = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
 		if ( isset( $_SERVER['REQUEST_METHOD'] ) && in_array( $_SERVER['REQUEST_METHOD'], array( 'GET', 'HEAD' ), true ) && '' !== $uri ) {
-			perfconflict_loader_redirect( home_url( $uri ) );
+			// REQUEST_URI already holds the install's subfolder, so only the scheme and host come from home_url().
+			// Using home_url( $uri ) would double the subfolder (/blog/blog/page/).
+			$home = wp_parse_url( home_url( '/' ) );
+			if ( is_array( $home ) && isset( $home['scheme'], $home['host'] ) ) {
+				$origin = $home['scheme'] . '://' . $home['host'] . ( isset( $home['port'] ) ? ':' . $home['port'] : '' );
+				perfconflict_loader_redirect( $origin . $uri );
+			}
 		}
 	}
 }
