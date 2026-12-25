@@ -76,16 +76,43 @@ class LoaderTest extends WP_UnitTestCase {
 		$this->assertContains( self::MARKER, $GLOBALS['perfconflict_saved']['active_plugins'] );
 	}
 
+	/**
+	 * The same three writes the writer fixture makes on init, made here directly: the writer is not loaded in this process.
+	 */
 	public function test_writes_during_a_test_are_discarded() {
 		TestSession::start( $this->user_id, array( self::MARKER ) );
 		$names  = array( 'active_plugins', 'template', 'stylesheet' );
 		$before = array_map( array( $this, 'stored' ), $names );
 		TestSession::run_loader();
 
-		update_option( 'perfconflict_fixture_writer', '1' );
-		do_action( 'init' );
+		update_option( 'active_plugins', array() );
+		update_option( 'template', 'twentytwentyfour' );
+		update_option( 'stylesheet', 'twentytwentyfour' );
 
 		$this->assertSame( $before, array_map( array( $this, 'stored' ), $names ) );
+	}
+
+	public function test_a_user_mismatch_redirects_to_the_request_path_on_the_home_origin() {
+		$captured = null;
+		remove_filter( 'wp_redirect', '__return_false' );
+		add_filter(
+			'wp_redirect',
+			static function ( $location ) use ( &$captured ) {
+				$captured = $location;
+				return false;
+			}
+		);
+		add_filter( 'option_home', static fn() => 'http://example.org/blog' );
+		$_SERVER['REQUEST_URI']    = '/blog/page/';
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+
+		TestSession::start( $this->user_id, array( self::MARKER ) );
+		TestSession::run_loader();
+		wp_set_current_user( self::factory()->user->create() );
+		perfconflict_loader_check_user(); // The init callback, called directly so the rest of init does not run.
+
+		// Not unset: WordPress's shutdown cron reads REQUEST_URI, and this process ends right after the test.
+		$this->assertSame( 'http://example.org/blog/page/', $captured );
 	}
 
 	public function test_another_user_without_the_cookie_sees_the_saved_set() {
@@ -213,6 +240,25 @@ class LoaderTest extends WP_UnitTestCase {
 		restore_current_blog();
 		TestSession::run_loader();
 		$this->assertArrayHasKey( self::MARKER, get_site_option( 'active_sitewide_plugins' ), 'A cookie signed for another site does nothing.' );
+	}
+
+	public function test_a_network_write_during_a_test_is_discarded() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		update_site_option( 'active_sitewide_plugins', array( self::MARKER => time() ) );
+		TestSession::start( $this->user_id, array(), array( self::MARKER ) );
+		TestSession::run_loader();
+		$before = $this->stored_site_option( 'active_sitewide_plugins' );
+
+		update_site_option( 'active_sitewide_plugins', array( self::OTHER => time() ) );
+
+		$this->assertSame( $before, $this->stored_site_option( 'active_sitewide_plugins' ) );
+	}
+
+	private function stored_site_option( string $option ): ?string {
+		global $wpdb;
+		return $wpdb->get_var( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->sitemeta} WHERE meta_key = %s AND site_id = %d", $option, get_current_network_id() ) );
 	}
 
 	public function test_network_plugins_in_off_network_are_dropped() {
