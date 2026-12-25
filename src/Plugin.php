@@ -7,6 +7,8 @@
 
 namespace Performant\ConflictFinder;
 
+use Performant\ConflictFinder\Guard\ActionGuard;
+
 /**
  * Wires the components together on plugins_loaded. Components are added as they're built (SPEC §9, ROADMAP).
  */
@@ -27,6 +29,8 @@ final class Plugin {
 			return;
 		}
 		self::$booted = true;
+
+		ActionGuard::register();
 
 		/**
 		 * Fires once the plugin has booted.
