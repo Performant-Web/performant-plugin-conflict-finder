@@ -210,7 +210,7 @@ CORE components used: C1 bootstrap, C3 admin UI kit, C8 copy diagnostics, C12 li
 
 No custom tables. Multisite: options are per site; the loader file is network-wide (one file serves every site).
 
-**Hooks and REST:** no REST routes in v0.1. `admin-post` actions `perfconflict_install`, `perfconflict_start`, `perfconflict_answer`, `perfconflict_end`, each requiring `activate_plugins` (super administrator on multisite) and a nonce, except the end-test URL, which needs only the valid cookie (ending a test can only help). One developer filter: `perfconflict_keep_on` (array of plugin files always kept on, for hosts and agencies).
+**Hooks and REST:** no REST routes in v0.1. `admin-post` actions `perfconflict_install`, `perfconflict_start`, `perfconflict_answer`, `perfconflict_end`, `perfconflict_keep_data`, each requiring `activate_plugins` (super administrator on multisite) and a nonce, except the end-test URL, which needs only the valid cookie (ending a test can only help). One developer filter: `perfconflict_keep_on` (array of plugin files always kept on, for hosts and agencies).
 
 **Admin UI:** one submenu, Tools → Conflict Finder. The status header shows one of: "Ready", "Loader not installed", "Loader out of date", "Not safe to test: updates pending", "Testing". Empty state: the introduction. Error state: the reason and the fix. Loading: steps are full page loads, no JavaScript is needed. The banner and the admin-bar item show only during the tester's own test; they are the one feature that appears outside our screen (STANDARDS N1: an owner-started feature, listed here).
 
