@@ -8,7 +8,7 @@ const PLUGIN = 'performant-plugin-conflict-finder/performant-plugin-conflict-fin
 
 type Entry = { key: string; label: string };
 
-const OURS: Entry[] = [];
+const OURS: Entry[] = [ { key: 'tools.php → tools.php?page=performant-plugin-conflict-finder', label: 'Conflict Finder' } ];
 
 async function menuSnapshot( page: Page ): Promise< Entry[] > {
 	await page.goto( '/wp-admin/index.php' );
