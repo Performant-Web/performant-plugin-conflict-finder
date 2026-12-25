@@ -20,6 +20,9 @@ define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', dirname( __DIR__, 2 ) . '/vendor/yoas
 
 require_once $perfconflict_tests_dir . '/includes/functions.php';
 
+// A folder of our own, so the loader tests can create, lock and delete it. It does not exist until a test makes it.
+define( 'WPMU_PLUGIN_DIR', sys_get_temp_dir() . '/perfconflict-mu-plugins-' . getmypid() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound
+
 // WooCommerce, when the site has it (bin/dev up with WOOCOMMERCE=on); its tests skip without it.
 $perfconflict_woocommerce = dirname( __DIR__, 3 ) . '/woocommerce/woocommerce.php';
 
