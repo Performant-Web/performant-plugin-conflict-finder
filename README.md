@@ -1,0 +1,1 @@
+# performant-plugin-conflict-finder
