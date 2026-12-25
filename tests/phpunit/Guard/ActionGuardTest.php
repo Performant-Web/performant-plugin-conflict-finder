@@ -97,11 +97,12 @@ class ActionGuardTest extends WP_UnitTestCase {
 	}
 
 	public function test_screen_guard_ignores_other_actions() {
+		// A wp_die() here would throw WPDieException and fail the test, so no exception is the assertion.
+		$this->expectNotToPerformAssertions();
 		$_REQUEST['action'] = '';
 		ActionGuard::guard_screen();
 		$_REQUEST['action'] = 'search';
 		ActionGuard::guard_screen();
-		$this->assertTrue( true );
 	}
 
 	public function test_downloads_are_refused_during_a_test() {
