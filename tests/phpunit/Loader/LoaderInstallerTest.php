@@ -32,6 +32,9 @@ class LoaderInstallerTest extends WP_UnitTestCase {
 	}
 
 	private function wipe() {
+		if ( is_file( WPMU_PLUGIN_DIR ) ) {
+			unlink( WPMU_PLUGIN_DIR );
+		}
 		if ( is_dir( WPMU_PLUGIN_DIR ) ) {
 			chmod( WPMU_PLUGIN_DIR, 0755 );
 			foreach ( glob( WPMU_PLUGIN_DIR . '/*' ) as $file ) {
@@ -54,8 +57,8 @@ class LoaderInstallerTest extends WP_UnitTestCase {
 		$this->assertSame( LoaderInstaller::CURRENT, LoaderInstaller::status() );
 		$this->assertSame( LoaderFile::version(), get_option( 'perfconflict_loader_version' ) );
 		$this->assertNotEmpty( get_option( 'perfconflict_secret' ) );
-		$this->assertNotContains( $this->autoload_of( 'perfconflict_loader_version' ), array( 'yes', 'on', 'auto' ) );
-		$this->assertNotContains( $this->autoload_of( 'perfconflict_secret' ), array( 'yes', 'on', 'auto' ) );
+		$this->assertSame( 'off', $this->autoload_of( 'perfconflict_loader_version' ) );
+		$this->assertSame( 'off', $this->autoload_of( 'perfconflict_secret' ) );
 	}
 
 	public function test_missing_folder_is_created() {
@@ -76,9 +79,22 @@ class LoaderInstallerTest extends WP_UnitTestCase {
 		$this->assertFileExists( LoaderFile::path() );
 	}
 
+	/**
+	 * A regular file where the folder should be: no folder can be made or written there, even as root (chmod does not stop root).
+	 */
+	public function test_unwritable_folder_returns_the_text_to_place_by_hand() {
+		file_put_contents( WPMU_PLUGIN_DIR, 'not a folder' );
+		$result = LoaderInstaller::install();
+		$this->assertWPError( $result );
+		$this->assertSame( 'perfconflict_not_writable', $result->get_error_code() );
+		$this->assertSame( LoaderFile::contents(), $result->get_error_data()['contents'] );
+		$this->assertSame( array(), glob( dirname( WPMU_PLUGIN_DIR ) . '/*.tmp-*' ) );
+		$this->assertFalse( get_option( 'perfconflict_loader_version' ) );
+	}
+
 	public function test_read_only_folder_returns_the_text_to_place_by_hand() {
 		if ( function_exists( 'posix_geteuid' ) && 0 === posix_geteuid() ) {
-			$this->markTestSkipped( 'Running as root: chmod does not stop writes.' );
+			$this->markTestSkipped( 'Running as root: chmod does not stop writes. The regular-file test covers this branch.' );
 		}
 		mkdir( WPMU_PLUGIN_DIR );
 		chmod( WPMU_PLUGIN_DIR, 0555 );
