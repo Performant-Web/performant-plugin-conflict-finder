@@ -23,7 +23,7 @@ Find which plugin causes a problem on your site. Conflict Finder switches your p
 
 **The loader file**
 
-To switch plugins off for one person, the plugin puts one small must-use file in your mu-plugins folder. It runs before other plugins load. It is removed when the test ends, when you deactivate the plugin, and when you uninstall it.
+To switch plugins off for one person, the plugin puts one small must-use file in your mu-plugins folder. It runs before other plugins load. It is added when you press "Install the loader" on Tools → Conflict Finder, and it stays while the plugin is active, serving every test. It is removed when you deactivate the plugin and when you uninstall it.
 
 **Who sees what**
 
@@ -48,7 +48,7 @@ Only you. Visitors and other administrators see the site as it always is. A shor
 
 = What is the file in mu-plugins? =
 
-It is the loader, described above. It is added when a test starts and removed when it ends. Some security plugins report a new file in that folder; this is expected and it is ours.
+It is the loader, described above. It is added when you press "Install the loader" on Tools → Conflict Finder. It stays until you deactivate or uninstall the plugin. Some security plugins report a new file in that folder; this is expected and it is ours.
 
 = How do I end a test if I can't reach the screen? =
 
@@ -68,16 +68,16 @@ You may see one of these messages:
 
 * "End the test first." A test is already running.
 * "The must-use folder can't be written to." The loader file can't be added. Ask your host to make the folder writable.
-* "The loader is out of date." Deactivate and activate the plugin to replace it.
+* "The loader is out of date." Press "Update the loader" on Tools → Conflict Finder to replace it.
 * "Not safe to test: updates pending". Finish the plugin updates or database upgrade first.
 
 = Does it work with page caches and CDNs? =
 
-A page served from a cache or a CDN is not run by WordPress, so it ignores the test. Exclude the pages you are checking from the cache, or clear and bypass it while you test.
+Every test request is sent with `Cache-Control: no-store` and defines `DONOTCACHEPAGE`, so page-cache plugins serve no stored copy and store none. A CDN that ignores both can still serve a stored page, so exclude the pages you check from the CDN, or bypass it while you test.
 
 = Does it work on multisite? =
 
-Yes. A test applies to one site at a time, for you only.
+Yes, for a super administrator, from a site's own Tools → Conflict Finder screen, with the plugin network-activated. A test covers that site and the network-active plugins, for you only.
 
 = Does it work with WooCommerce? =
 
