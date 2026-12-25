@@ -35,4 +35,8 @@ if ( ! Performant\ConflictFinder\Requirements::are_met( PHP_VERSION, get_bloginf
 require_once __DIR__ . '/src/Autoloader.php';
 Performant\ConflictFinder\Autoloader::register( __DIR__ . '/src' );
 
+register_activation_hook( __FILE__, array( Performant\ConflictFinder\Lifecycle::class, 'activate' ) );
+// WordPress passes whether this is a network deactivation.
+register_deactivation_hook( __FILE__, array( Performant\ConflictFinder\Lifecycle::class, 'deactivate' ) );
+
 add_action( 'plugins_loaded', array( Performant\ConflictFinder\Plugin::class, 'boot' ) );
