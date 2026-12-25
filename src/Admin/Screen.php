@@ -12,11 +12,12 @@ use Performant\ConflictFinder\Loader\LoaderFile;
 use Performant\ConflictFinder\Loader\LoaderInstaller;
 use Performant\ConflictFinder\Plugins\Dependencies;
 use Performant\ConflictFinder\Plugins\Inventory;
+use Performant\ConflictFinder\Report\Note;
 use Performant\ConflictFinder\Session\SessionStore;
 
 /**
  * WordPress markup only, no JavaScript and no CSS file. Everything echoed is escaped late.
- * While the user's test is on, only the header and "End test" show; the step view is the next part.
+ * While the user's test is on the step view shows; after it, the last result and its Copy note.
  */
 final class Screen {
 
@@ -27,6 +28,19 @@ final class Screen {
 	 */
 	public static function register(): void {
 		add_action( 'admin_menu', array( self::class, 'add_menu' ) );
+		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue' ) );
+	}
+
+	/**
+	 * The Copy script, on this page only.
+	 *
+	 * @param string $hook_suffix The admin page's hook suffix.
+	 */
+	public static function enqueue( $hook_suffix ): void {
+		if ( 'tools_page_' . self::SLUG !== $hook_suffix ) {
+			return;
+		}
+		wp_enqueue_script( 'perfconflict-copy-note', plugins_url( 'assets/js/copy-note.js', PERFCONFLICT_FILE ), array(), PERFCONFLICT_VERSION, true );
 	}
 
 	/**
@@ -64,13 +78,14 @@ final class Screen {
 		echo '<p><strong>' . esc_html( Preflight::header( get_current_user_id() ) ) . '</strong></p>';
 		self::notice();
 
-		if ( null !== SessionStore::for_user( get_current_user_id() ) ) {
-			self::form_open( 'end' );
-			submit_button( __( 'End test', 'performant-plugin-conflict-finder' ), 'secondary' );
-			echo '</form></div>';
+		$session = SessionStore::for_user( get_current_user_id() );
+		if ( null !== $session ) {
+			self::step_view( $session );
+			echo '</div>';
 			return;
 		}
 
+		self::result_view();
 		self::introduction();
 		self::loader_block();
 		$reasons = Preflight::reasons();
@@ -78,6 +93,122 @@ final class Screen {
 		self::start_form( $reasons );
 		self::keep_data_form();
 		echo '</div>';
+	}
+
+	/**
+	 * The step view: what is off, the links to check, the answers and the steps so far.
+	 *
+	 * @param array<string, mixed> $session The user's session record.
+	 */
+	private static function step_view( array $session ): void {
+		$inventory = Inventory::active();
+		$off       = array_merge( $session['off'], $session['off_network'] );
+		$on        = max( 0, count( $inventory ) - count( $off ) );
+		/* translators: 1: step number, 2: plugins on, 3: all plugins. */
+		echo '<h2>' . esc_html( sprintf( __( 'Step %1$d: %2$d of %3$d plugins on', 'performant-plugin-conflict-finder' ), (int) $session['step'], $on, count( $inventory ) ) ) . '</h2>';
+		if ( array() === $off ) {
+			echo '<p>' . esc_html__( 'All optional plugins are off.', 'performant-plugin-conflict-finder' ) . '</p>';
+		} else {
+			$names = array_map( static fn ( string $file ): string => self::plugin_label( $file, $inventory ), $off );
+			echo '<p>' . esc_html__( 'Switched off in this step:', 'performant-plugin-conflict-finder' ) . ' ' . esc_html( implode( ', ', $names ) ) . '</p>';
+		}
+		echo '<p>' . esc_html__( 'Check whether the problem is still there:', 'performant-plugin-conflict-finder' ) . ' ';
+		echo '<a href="' . esc_url( home_url( '/' ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Open the site', 'performant-plugin-conflict-finder' ) . '</a> | ';
+		echo '<a href="' . esc_url( admin_url() ) . '" target="_blank" rel="noopener">' . esc_html__( 'Open the dashboard', 'performant-plugin-conflict-finder' ) . '</a></p>';
+
+		foreach ( array(
+			'broken' => __( 'Still broken', 'performant-plugin-conflict-finder' ),
+			'fixed'  => __( 'Fixed', 'performant-plugin-conflict-finder' ),
+		) as $answer => $label ) {
+			self::form_open( 'answer', 'display:inline-block;margin-right:8px;' );
+			echo '<input type="hidden" name="answer" value="' . esc_attr( $answer ) . '"><input type="hidden" name="step_key" value="' . esc_attr( (string) $session['step_key'] ) . '">';
+			submit_button( $label, 'broken' === $answer ? 'primary' : 'secondary', 'perfconflict-answer-' . $answer, false );
+			echo '</form>';
+		}
+		self::form_open( 'end', 'display:inline-block;' );
+		submit_button( __( 'End test', 'performant-plugin-conflict-finder' ), 'secondary', 'perfconflict-end', false );
+		echo '</form>';
+		self::steps_table( $session['history'], $inventory );
+	}
+
+	/**
+	 * The last result, when there is one.
+	 */
+	private static function result_view(): void {
+		$record = get_option( 'perfconflict_last_result' );
+		if ( ! is_array( $record ) || ! isset( $record['type'] ) ) {
+			return;
+		}
+		$names = is_array( $record['names'] ?? null ) ? $record['names'] : array();
+		echo '<h2>' . esc_html__( 'Last result', 'performant-plugin-conflict-finder' ) . '</h2>';
+		echo '<p><strong>' . esc_html( Note::summary( $record ) ) . '</strong></p>';
+		echo '<p>' . esc_html__( 'Nothing on the site was changed.', 'performant-plugin-conflict-finder' ) . '</p>';
+
+		if ( 'fatal' === $record['type'] ) {
+			/* translators: 1: file relative to wp-content, 2: plugin folder. */
+			echo '<p>' . esc_html( sprintf( __( 'A fatal error ended the test. File: %1$s. Plugin: %2$s.', 'performant-plugin-conflict-finder' ), (string) ( $record['file'] ?? '' ), (string) ( $record['plugin'] ?? '' ) ) ) . '</p>';
+		}
+		if ( 'culprit' === $record['type'] && ! empty( $record['plugins'][0]['file'] ) ) {
+			echo '<p><a href="' . esc_url( self_admin_url( 'plugins.php' ) ) . '">' . esc_html__( 'Go to Plugins', 'performant-plugin-conflict-finder' ) . '</a>';
+			$uri = self::plugin_uri( (string) $record['plugins'][0]['file'] );
+			if ( '' !== $uri ) {
+				echo ' | <a href="' . esc_url( $uri ) . '" target="_blank" rel="noopener">' . esc_html__( 'Plugin\'s site', 'performant-plugin-conflict-finder' ) . '</a>';
+			}
+			echo '</p>';
+		}
+		self::steps_table( is_array( $record['history'] ?? null ) ? $record['history'] : array(), array(), $names );
+
+		echo '<p><label for="perfconflict-note"><strong>' . esc_html__( 'Plain-text note for a support request', 'performant-plugin-conflict-finder' ) . '</strong></label><br>';
+		echo '<textarea id="perfconflict-note" readonly rows="10" class="large-text code">' . esc_textarea( Note::text( $record, Note::environment() ) ) . '</textarea></p>';
+		echo '<p><button type="button" class="button" id="perfconflict-copy" data-target="perfconflict-note" hidden>' . esc_html__( 'Copy', 'performant-plugin-conflict-finder' ) . '</button> ';
+		echo '<span id="perfconflict-copied" aria-live="polite"></span></p>';
+	}
+
+	/**
+	 * The steps so far, ascending by step.
+	 *
+	 * @param array<int, array<string, mixed>>    $history   History entries.
+	 * @param array<string, mixed>                $inventory Inventory::active(), for names.
+	 * @param array<string, array<string, mixed>> $names     A record's names, when there is no inventory.
+	 */
+	private static function steps_table( array $history, array $inventory, array $names = array() ): void {
+		if ( array() === $history ) {
+			return;
+		}
+		usort( $history, static fn ( array $a, array $b ): int => $a['step'] <=> $b['step'] );
+		echo '<table class="widefat striped" style="max-width:800px;margin:1em 0;"><thead><tr><th>' . esc_html__( 'Step', 'performant-plugin-conflict-finder' ) . '</th><th>' . esc_html__( 'Switched off', 'performant-plugin-conflict-finder' ) . '</th><th>' . esc_html__( 'Answer', 'performant-plugin-conflict-finder' ) . '</th></tr></thead><tbody>';
+		foreach ( $history as $entry ) {
+			$labels = array_map(
+				static fn ( string $file ): string => isset( $names[ $file ] ) ? trim( $names[ $file ]['name'] . ' ' . $names[ $file ]['version'] ) : self::plugin_label( $file, $inventory ),
+				$entry['off']
+			);
+			$answer = 'fixed' === $entry['answer'] ? __( 'Fixed', 'performant-plugin-conflict-finder' ) : __( 'Still broken', 'performant-plugin-conflict-finder' );
+			echo '<tr><td>' . (int) $entry['step'] . '</td><td>' . esc_html( implode( ', ', $labels ) ) . '</td><td>' . esc_html( $answer ) . '</td></tr>';
+		}
+		echo '</tbody></table>';
+	}
+
+	/**
+	 * "Name version" for an active plugin; the folder name when the plugin is gone.
+	 *
+	 * @param string               $file      Plugin file.
+	 * @param array<string, mixed> $inventory Inventory::active().
+	 */
+	private static function plugin_label( string $file, array $inventory ): string {
+		return isset( $inventory[ $file ] ) ? trim( $inventory[ $file ]['name'] . ' ' . $inventory[ $file ]['version'] ) : Inventory::slug_of( $file );
+	}
+
+	/**
+	 * The plugin's Plugin URI header when it is an http or https URL, else an empty string.
+	 *
+	 * @param string $file Plugin file.
+	 */
+	private static function plugin_uri( string $file ): string {
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$uri = (string) ( get_plugins()[ $file ]['PluginURI'] ?? '' );
+		return in_array( wp_parse_url( $uri, PHP_URL_SCHEME ), array( 'http', 'https' ), true ) ? $uri : '';
 	}
 
 	/**
@@ -206,10 +337,11 @@ final class Screen {
 	 * Open a form that posts one of our admin-post actions, with its nonce.
 	 *
 	 * @param string $action The action name without the prefix.
+	 * @param string $style  Optional inline style for the form.
 	 */
-	private static function form_open( string $action ): void {
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+	private static function form_open( string $action, string $style = '' ): void {
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"' . ( '' !== $style ? ' style="' . esc_attr( $style ) . '"' : '' ) . '>';
 		echo '<input type="hidden" name="action" value="' . esc_attr( 'perfconflict_' . $action ) . '">';
-		wp_nonce_field( 'perfconflict_' . $action );
+		wp_nonce_field( 'perfconflict_' . $action, '_wpnonce', false );
 	}
 }
