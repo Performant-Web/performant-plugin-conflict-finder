@@ -204,6 +204,7 @@ CORE components used: C1 bootstrap, C3 admin UI kit, C8 copy diagnostics, C12 li
 | Sessions (token, user id, suspects, kept-on list, step, answers, expiry) | option `perfconflict_sessions`, autoload off; at most 5; an ended or expired one is deleted | empty | yes |
 | Last result (plugin names, versions, steps, time) | option `perfconflict_last_result`, autoload off; replaced by the next test | none | yes |
 | Loader version | option `perfconflict_loader_version`, autoload off | none | yes |
+| Keep data (on uninstall, keeps only the last result) | option `perfconflict_keep_data`, autoload off; set by the checkbox on the screen | off | yes |
 | Loader file | `wp-content/mu-plugins/performant-plugin-conflict-finder-loader.php` | not written | yes (also on deactivation) |
 | Cookie | `perfconflict_` + `COOKIEHASH`, HttpOnly, one hour | not set | cleared when the test ends |
 
