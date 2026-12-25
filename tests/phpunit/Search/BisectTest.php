@@ -71,6 +71,10 @@ class BisectTest extends TestCase {
 		}
 	}
 
+	/**
+	 * Uses one culprit per half, as SPEC F2 describes: switching off half A leaves the
+	 * problem (p1 on) and switching off half B leaves it too (p6 on), so both halves are needed.
+	 */
 	public function test_one_culprit_in_each_half_gives_needs_two(): void {
 		$units  = $this->singles( 8 );
 		$run    = $this->run_search(
@@ -81,6 +85,22 @@ class BisectTest extends TestCase {
 		$this->assertSame( 'needs_two', $result['type'] );
 		$this->assertSame( array( 'p0/p0.php', 'p1/p1.php', 'p2/p2.php', 'p3/p3.php' ), $result['a'] );
 		$this->assertSame( array( 'p4/p4.php', 'p5/p5.php', 'p6/p6.php', 'p7/p7.php' ), $result['b'] );
+	}
+
+	/**
+	 * A pair that breaks only when both p (first half) and q (second half) are on.
+	 * Pair testing is out of v0.1 (SPEC §7), so the walk names p, a real cause, not needs_two.
+	 */
+	public function test_a_pair_that_breaks_only_together_names_the_first_half_plugin(): void {
+		$units  = $this->singles( 8 );
+		$run    = $this->run_search(
+			$units,
+			static fn( array $off ) => ! in_array( 'p1/p1.php', $off, true ) && ! in_array( 'p6/p6.php', $off, true )
+		);
+		$result = $run[0];
+		$this->assertSame( 'culprit', $result['type'] );
+		$this->assertSame( 'p1/p1.php', $result['plugin'] );
+		$this->assertLessThanOrEqual( 1 + 2 * 3, count( $run[1] ) );
 	}
 
 	public function test_broken_baseline_is_not_a_plugin(): void {
