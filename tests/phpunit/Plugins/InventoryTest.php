@@ -61,6 +61,16 @@ class InventoryTest extends WP_UnitTestCase {
 		$this->assertSame( array( self::ADDON ), array_keys( Inventory::active() ) );
 	}
 
+	public function test_a_saved_copy_with_only_active_plugins_is_used_on_a_single_site() {
+		if ( is_multisite() ) {
+			$this->markTestSkipped( 'Single site: the loader never reads the network list there.' );
+		}
+		PluginFixtures::activate( self::MARKER );
+		$GLOBALS['perfconflict_saved'] = array( 'active_plugins' => array( self::ADDON ) );
+
+		$this->assertSame( array( self::ADDON ), array_keys( Inventory::active() ) );
+	}
+
 	public function test_an_active_file_that_is_gone_is_left_out() {
 		PluginFixtures::activate( self::MARKER, 'perfconflict-gone/perfconflict-gone.php' );
 

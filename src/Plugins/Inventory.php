@@ -63,12 +63,13 @@ final class Inventory {
 	 * @return array{active_plugins: array<string, mixed>, active_sitewide_plugins: array<string, mixed>}
 	 */
 	private static function saved_set(): array {
-		if ( isset( $GLOBALS['perfconflict_saved'] ) && is_array( $GLOBALS['perfconflict_saved'] )
-			&& array_key_exists( 'active_plugins', $GLOBALS['perfconflict_saved'] )
-			&& array_key_exists( 'active_sitewide_plugins', $GLOBALS['perfconflict_saved'] ) ) {
+		$copy = $GLOBALS['perfconflict_saved'] ?? null;
+		if ( is_array( $copy ) && array_key_exists( 'active_plugins', $copy ) ) {
+			// The loader copies a list when its filter first runs, and on a single site the network list is never read.
+			$network = array_key_exists( 'active_sitewide_plugins', $copy ) ? $copy['active_sitewide_plugins'] : ( is_multisite() ? get_site_option( 'active_sitewide_plugins', array() ) : array() );
 			return array(
-				'active_plugins'          => self::as_set( $GLOBALS['perfconflict_saved']['active_plugins'] ),
-				'active_sitewide_plugins' => self::as_set( $GLOBALS['perfconflict_saved']['active_sitewide_plugins'] ),
+				'active_plugins'          => self::as_set( $copy['active_plugins'] ),
+				'active_sitewide_plugins' => self::as_set( $network ),
 			);
 		}
 		return array(

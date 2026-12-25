@@ -12,6 +12,9 @@ namespace Performant\ConflictFinder\Tests\Admin;
 use Performant\ConflictFinder\Admin\Screen;
 use Performant\ConflictFinder\Loader\LoaderFile;
 use Performant\ConflictFinder\Loader\LoaderInstaller;
+use Performant\ConflictFinder\Plugins\Inventory;
+use Performant\ConflictFinder\Report\Note;
+use Performant\ConflictFinder\Session\SessionStore;
 use Performant\ConflictFinder\Tests\Lab\PluginFixtures;
 use WP_UnitTestCase;
 
@@ -32,6 +35,9 @@ class ScreenTest extends WP_UnitTestCase {
 
 	public function tear_down() {
 		unset( $_GET['perfconflict_notice'] );
+		delete_option( 'perfconflict_last_result' );
+		delete_option( 'perfconflict_sessions' );
+		wp_dequeue_script( 'perfconflict-copy-note' );
 		PluginFixtures::remove_all();
 		$this->wipe();
 		parent::tear_down();
@@ -158,5 +164,100 @@ class ScreenTest extends WP_UnitTestCase {
 		$before = $wpdb->num_queries;
 		$this->page();
 		$this->assertLessThanOrEqual( 15, $wpdb->num_queries - $before );
+	}
+
+	private function active_fixtures(): array {
+		PluginFixtures::install( 'perfconflict-fixture-marker', 'perfconflict-fixture-base' );
+		$files = array(
+			'perfconflict-fixture-marker/perfconflict-fixture-marker.php',
+			'perfconflict-fixture-base/perfconflict-fixture-base.php',
+		);
+		PluginFixtures::activate( ...$files );
+		return $files;
+	}
+
+	public function test_step_view_shows_the_step_the_names_the_forms_and_the_table(): void {
+		$files = $this->active_fixtures();
+		$token = SessionStore::create(
+			array(
+				'user_id' => get_current_user_id(),
+				'blog_id' => get_current_blog_id(),
+				'off'     => $files,
+				'step'    => 1,
+				'history' => array(
+					array(
+						'step'   => 0,
+						'off'    => $files,
+						'answer' => 'broken',
+					),
+				),
+			)
+		);
+		$out   = $this->page();
+		$this->assertStringContainsString( 'Step 1: 0 of 2 plugins on', $out );
+		$this->assertStringContainsString( 'Fixture: marker 1.0.0', $out );
+		$this->assertStringContainsString( 'Fixture: base', $out );
+		$key = SessionStore::get( $token )['step_key'];
+		$this->assertSame( 2, substr_count( $out, 'name="step_key" value="' . $key . '"' ) );
+		$this->assertSame( 1, substr_count( $out, 'name="answer" value="fixed"' ) );
+		$this->assertSame( 3, substr_count( $out, 'name="_wpnonce"' ) );
+		$this->assertSame( 2, substr_count( $out, '<tr>' ), 'header row and one step' );
+		$this->assertStringContainsString( 'Open the site', $out );
+	}
+
+	public function test_result_view_shows_summary_link_and_the_copy_textarea(): void {
+		$files     = $this->active_fixtures();
+		$inventory = Inventory::active();
+		$record    = Note::record(
+			array(
+				'type'    => 'culprit',
+				'plugin'  => $files[0],
+				'history' => array(
+					array(
+						'step'   => 0,
+						'off'    => $files,
+						'answer' => 'fixed',
+					),
+				),
+			),
+			$inventory
+		);
+		update_option( 'perfconflict_last_result', $record, false );
+		$out = $this->page();
+		$this->assertStringContainsString( 'Found it: Fixture: marker 1.0.0.', $out );
+		$this->assertStringContainsString( 'Nothing on the site was changed.', $out );
+		$this->assertStringContainsString( 'plugins.php', $out );
+		$this->assertMatchesRegularExpression( '#<textarea[^>]*id="perfconflict-note"[^>]*>(.*?)</textarea>#s', $out );
+		preg_match( '#<textarea[^>]*id="perfconflict-note"[^>]*>(.*?)</textarea>#s', $out, $m );
+		$this->assertSame( Note::text( $record, Note::environment() ), html_entity_decode( $m[1] ) );
+		$this->assertMatchesRegularExpression( '/<button[^>]*hidden[^>]*>Copy/', $out );
+		$this->assertStringContainsString( 'perfconflict_start', $out, 'a new test can start from the same page' );
+	}
+
+	public function test_fatal_result_names_the_relative_file_and_folder_without_a_path(): void {
+		update_option(
+			'perfconflict_last_result',
+			array(
+				'type'    => 'fatal',
+				'file'    => 'plugins/perfconflict-fixture-fatal/perfconflict-fixture-fatal.php',
+				'plugin'  => 'perfconflict-fixture-fatal',
+				'names'   => array(),
+				'plugins' => array(),
+				'history' => array(),
+				'time'    => time(),
+			),
+			false
+		);
+		$out = $this->page();
+		$this->assertStringContainsString( 'A fatal error ended the test.', $out );
+		$this->assertStringContainsString( 'plugins/perfconflict-fixture-fatal/perfconflict-fixture-fatal.php', $out );
+		$this->assertStringNotContainsString( ABSPATH, $out );
+	}
+
+	public function test_copy_script_is_enqueued_on_this_page_only(): void {
+		Screen::enqueue( 'index.php' );
+		$this->assertFalse( wp_script_is( 'perfconflict-copy-note', 'enqueued' ) );
+		Screen::enqueue( 'tools_page_' . Screen::SLUG );
+		$this->assertTrue( wp_script_is( 'perfconflict-copy-note', 'enqueued' ) );
 	}
 }

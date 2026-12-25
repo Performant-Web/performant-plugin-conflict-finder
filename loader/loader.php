@@ -32,6 +32,13 @@ if ( ! function_exists( 'perfconflict_loader_cookie_name' ) ) {
 	 * @return string
 	 */
 	function perfconflict_loader_cookie_name() {
+		// WordPress defines the cookie constants after must-use plugins load; define them now, the same way (each is guarded).
+		if ( ! defined( 'COOKIEHASH' ) || ! defined( 'LOGGED_IN_COOKIE' ) ) {
+			if ( is_multisite() && function_exists( 'ms_cookie_constants' ) ) {
+				ms_cookie_constants();
+			}
+			wp_cookie_constants();
+		}
 		return 'perfconflict_' . COOKIEHASH;
 	}
 }
