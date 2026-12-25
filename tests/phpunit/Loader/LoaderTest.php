@@ -130,6 +130,20 @@ class LoaderTest extends WP_UnitTestCase {
 		$this->assertContains( self::MARKER, get_option( 'active_plugins' ) );
 	}
 
+	/**
+	 * The mac is over the canonical user id. Written as '07' it must be refused, as Cookie::verify() refuses it.
+	 */
+	public function test_a_non_canonical_integer_with_a_valid_mac_clears_the_cookie_and_filters_nothing() {
+		TestSession::start( $this->user_id, array( self::MARKER ) );
+		$parts    = explode( '.', $_COOKIE[ Cookie::name() ] );
+		$parts[1] = '0' . $this->user_id;
+
+		$_COOKIE[ Cookie::name() ] = implode( '.', $parts );
+		TestSession::run_loader();
+		$this->assertArrayNotHasKey( Cookie::name(), $_COOKIE );
+		$this->assertContains( self::MARKER, get_option( 'active_plugins' ) );
+	}
+
 	public function test_an_expired_cookie_clears_the_cookie_and_filters_nothing() {
 		TestSession::start( $this->user_id, array( self::MARKER ) );
 		$token                     = SessionStore::for_user( $this->user_id )['token'];

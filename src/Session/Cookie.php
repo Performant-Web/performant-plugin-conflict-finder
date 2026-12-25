@@ -15,7 +15,25 @@ final class Cookie {
 
 	private const SECRET_OPTION = 'perfconflict_secret';
 	private const TOKEN_PATTERN = '/^[0-9a-f]{32}$/';
-	private const INT_PATTERN   = '/^[0-9]+$/';
+	// Canonical only: "07" is refused, so the loader (which checks the same format) and this class agree on every string.
+	private const INT_PATTERN = '/^(0|[1-9][0-9]*)$/';
+
+	/**
+	 * Where set() and clear() send the header. Null means setcookie(); tests replace it to read what would be sent.
+	 *
+	 * @var callable|null
+	 */
+	private static $sender = null;
+
+	/**
+	 * Replace the function that sends the cookie. Tests only: it is how the headers are checked without xdebug.
+	 *
+	 * @internal
+	 * @param callable|null $sender Called with the name, value and options; null restores setcookie().
+	 */
+	public static function use_sender( ?callable $sender ): void {
+		self::$sender = $sender;
+	}
 
 	/**
 	 * The cookie name. COOKIEHASH makes it unique per site, and on multisite one network shares it.
@@ -83,15 +101,30 @@ final class Cookie {
 	 * @param int    $expires Unix time the browser should drop it.
 	 */
 	public static function set( string $value, int $expires ): void {
-		setcookie( self::name(), $value, self::attributes( $expires ) );
+		self::send( self::name(), $value, self::attributes( $expires ) );
 	}
 
 	/**
 	 * Expire the cookie in the browser and forget it for the rest of this request.
 	 */
 	public static function clear(): void {
-		setcookie( self::name(), '', self::attributes( time() - YEAR_IN_SECONDS ) );
+		self::send( self::name(), '', self::attributes( time() - YEAR_IN_SECONDS ) );
 		unset( $_COOKIE[ self::name() ] );
+	}
+
+	/**
+	 * The one place a Set-Cookie header is sent, so tests can replace it (see use_sender()).
+	 *
+	 * @param string               $name    The cookie name.
+	 * @param string               $value   The cookie value.
+	 * @param array<string, mixed> $options The attributes from attributes().
+	 */
+	private static function send( string $name, string $value, array $options ): void {
+		if ( null !== self::$sender ) {
+			( self::$sender )( $name, $value, $options );
+			return;
+		}
+		setcookie( $name, $value, $options );
 	}
 
 	/**
