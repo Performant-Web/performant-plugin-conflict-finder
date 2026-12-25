@@ -8,6 +8,7 @@
 namespace Performant\ConflictFinder;
 
 use Performant\ConflictFinder\Admin\Actions;
+use Performant\ConflictFinder\Admin\Banner;
 use Performant\ConflictFinder\Guard\ActionGuard;
 
 /**
@@ -33,6 +34,7 @@ final class Plugin {
 
 		ActionGuard::register();
 		Actions::register();
+		Banner::register();
 
 		/**
 		 * Fires once the plugin has booted.
