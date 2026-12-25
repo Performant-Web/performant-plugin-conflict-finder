@@ -79,7 +79,8 @@ if ( ! function_exists( 'perfconflict_loader_parse' ) ) {
 		if ( 5 !== count( $parts ) || ! preg_match( '/^[0-9a-f]{32}$/', $parts[0] ) ) {
 			return null;
 		}
-		if ( ! preg_match( '/^[0-9]+$/', $parts[1] ) || ! preg_match( '/^[0-9]+$/', $parts[2] ) || ! preg_match( '/^[0-9]+$/', $parts[3] ) ) {
+		// Canonical only, the same as Cookie::verify(): "07" is refused by both, so the two never disagree.
+		if ( ! preg_match( '/^(0|[1-9][0-9]*)$/', $parts[1] ) || ! preg_match( '/^(0|[1-9][0-9]*)$/', $parts[2] ) || ! preg_match( '/^(0|[1-9][0-9]*)$/', $parts[3] ) ) {
 			return null;
 		}
 		return array(
