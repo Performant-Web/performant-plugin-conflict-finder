@@ -74,6 +74,9 @@ final class Actions {
 			self::finish( 'result' );
 		}
 
+		// The loader file is network-wide but the secret is per site: a site the loader was not installed from has none yet (SPEC §11).
+		add_option( 'perfconflict_secret', bin2hex( random_bytes( 32 ) ), '', false );
+
 		$user_id = get_current_user_id();
 		$blog_id = get_current_blog_id();
 		$token   = SessionStore::create(
