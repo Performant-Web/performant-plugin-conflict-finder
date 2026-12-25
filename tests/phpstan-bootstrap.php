@@ -5,4 +5,5 @@
  * @package Performant\ConflictFinder
  */
 
+define( 'COOKIEHASH', '' );
 define( 'WP_UNINSTALL_PLUGIN', 'performant-plugin-conflict-finder/performant-plugin-conflict-finder.php' );
