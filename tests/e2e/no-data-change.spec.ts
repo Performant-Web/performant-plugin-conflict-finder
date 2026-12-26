@@ -13,7 +13,11 @@ function checksum(): Record< string, string > {
 test.describe( 'No data change', () => {
 	test.describe.configure( { timeout: 300_000 } );
 
-	test.beforeAll( () => activateFixtures( FIXTURES ) );
+	test.beforeAll( () => {
+		activateFixtures( FIXTURES );
+		// So the "Last result" heading below can only come from this test's result.
+		testsCli( 'wp option delete perfconflict_last_result --skip-plugins --skip-themes || true' );
+	} );
 	test.afterAll( () => removeFixtures( FIXTURES ) );
 
 	test( 'the database checksum before a whole test equals the one after it', async ( { page } ) => {
@@ -25,6 +29,7 @@ test.describe( 'No data change', () => {
 			await answer( page, ( await seesMarker( page ) ) ? 'Still broken' : 'Fixed' );
 		}
 		expect( await onStep( page ) ).toBe( false );
+		await expect( page.getByRole( 'heading', { name: 'Last result' } ), 'the test reached a result' ).toBeVisible();
 
 		expect( checksum() ).toEqual( before );
 	} );
