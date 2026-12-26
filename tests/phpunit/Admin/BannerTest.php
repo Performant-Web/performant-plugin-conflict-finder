@@ -85,6 +85,28 @@ class BannerTest extends WP_UnitTestCase {
 		$this->assertSame( $before, $wpdb->num_queries );
 	}
 
+	public function test_multisite_count_includes_network_plugins(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Network-active plugins exist only on multisite; the WP_MULTISITE=1 run covers this case.' );
+		}
+		$GLOBALS['perfconflict_saved'] = array(
+			'active_plugins'          => array( 'a/a.php', 'b/b.php', 'c/c.php' ),
+			'active_sitewide_plugins' => array(
+				'f/f.php' => 1,
+				'g/g.php' => 1,
+			),
+		);
+
+		$GLOBALS['perfconflict_loader_session'] = array(
+			'user_id'     => $this->admin,
+			'off'         => array( 'a/a.php' ),
+			'off_network' => array( 'f/f.php' ),
+			'step'        => 2,
+			'step_key'    => 'abc123',
+		);
+		$this->assertStringContainsString( 'Testing: 3 of 5 plugins on', $this->banner() );
+	}
+
 	public function test_exit_node_on_front_end_only(): void {
 		$this->session( $this->admin );
 

@@ -115,7 +115,7 @@ final class Banner {
 	 *
 	 * @param \WP_Admin_Bar $bar The admin bar.
 	 */
-	public static function add_exit( $bar ): void {
+	public static function add_exit( \WP_Admin_Bar $bar ): void {
 		if ( is_admin() || null === self::session() ) {
 			return;
 		}
