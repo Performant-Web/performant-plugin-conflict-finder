@@ -9,10 +9,23 @@ namespace Performant\ConflictFinder\Guard;
 
 /**
  * The refusing hooks are added only on the tester's own test request, so other requests pay nothing.
- * Only the automatic-update hold looks at the stored sessions, and core asks that filter only when it updates.
+ * Only the automatic-update hold looks at the stored sessions, and core asks that filter only from the
+ * wp_maybe_auto_update cron job, which a page view can start through WP-Cron.
  */
 final class ActionGuard {
 
+	/**
+	 * The eleven capabilities refused during a test, and how WordPress reaches each one.
+	 *
+	 * Every capability goes through map_meta_cap(), and its `map_meta_cap` filter runs last for all of them,
+	 * so the filter sees each name below whichever path core takes.
+	 *
+	 * Meta, mapped to a primitive inside map_meta_cap(): install_plugins, update_plugins, delete_plugins,
+	 * install_themes, update_themes, delete_themes, update_core, activate_plugin, deactivate_plugin, resume_plugin.
+	 * Primitive, with no case in map_meta_cap(): switch_themes. It passes through the default case unchanged.
+	 *
+	 * Never refused: activate_plugins, the primitive that lets a user open the plugins screen.
+	 */
 	private const REFUSED_CAPS = array(
 		'install_plugins',
 		'update_plugins',
