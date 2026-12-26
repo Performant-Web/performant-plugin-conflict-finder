@@ -1,6 +1,6 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { testsCli } from './utils/debug-log';
-import { MARKER, activateFixtures, answer, onStep, readOption, removeFixtures, seesMarker, startTest } from './utils/conflict-test';
+import { MARKER, SCREEN, activateFixtures, answer, onStep, readOption, removeFixtures, seesMarker, startTest } from './utils/conflict-test';
 
 // SPEC §6.1, §12 never-writes-plugin-list: a plugin that rewrites the active plugins and the theme on
 // every request it loads in, kept on through a test, changes none of them for the tester's requests.
@@ -19,6 +19,8 @@ test.describe( 'Never writes the plugin list', () => {
 	test.beforeAll( () => {
 		activateFixtures( FIXTURES );
 		writerFlag( false );
+		// So the "Last result" heading below can only come from this test's result.
+		testsCli( 'wp option delete perfconflict_last_result --skip-plugins --skip-themes || true' );
 	} );
 	test.afterAll( () => {
 		writerFlag( false );
@@ -50,10 +52,13 @@ test.describe( 'Never writes the plugin list', () => {
 		}
 		expect( visited, 'the tester loaded pages at two steps' ).toBe( 2 );
 
+		// The loop answers from the screen, so the page must be back on it: the profile page has no step.
+		await page.goto( SCREEN );
 		for ( let guard = 0; guard < 20 && ( await onStep( page ) ); guard++ ) {
 			await answer( page, ( await seesMarker( page ) ) ? 'Still broken' : 'Fixed' );
 		}
 		expect( await onStep( page ) ).toBe( false );
+		await expect( page.getByRole( 'heading', { name: 'Last result' } ), 'the test reached a result' ).toBeVisible();
 
 		const after = WATCHED.map( ( name ) => JSON.stringify( readOption( name ) ) );
 		expect( after ).toEqual( before );
