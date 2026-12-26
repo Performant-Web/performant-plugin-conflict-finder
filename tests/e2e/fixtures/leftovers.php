@@ -17,6 +17,11 @@ $perfconflict_like  = '%' . $wpdb->esc_like( 'perfconflict' ) . '%';
 $perfconflict_found = array();
 $perfconflict_scan  = static function ( string $where, string $sql ) use ( $wpdb, &$perfconflict_found ) {
 	foreach ( (array) $wpdb->get_col( $sql ) as $name ) {
+		// Core's own cache of a plugin's dependency lookups is keyed by the dependency's slug, and the fixture
+		// plugins' slugs carry our prefix. Core writes it, not us; our code never touches it.
+		if ( 0 === strpos( (string) $name, '_site_transient_wp_plugin_dependencies_' ) || 0 === strpos( (string) $name, '_site_transient_timeout_wp_plugin_dependencies_' ) ) {
+			continue;
+		}
 		$perfconflict_found[] = $where . ':' . $name;
 	}
 };
