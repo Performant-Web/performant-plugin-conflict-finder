@@ -31,7 +31,8 @@ test.describe( 'Fatal ends the test', () => {
 	} );
 
 	test( 'a real fatal ends the test, the next load is normal, and the screen names the file and plugin', async ( { page } ) => {
-		await startTest( page, [ FATAL ] );
+		// The checkbox is labelled with the plugin's name, not its folder.
+		await startTest( page, [ 'Fixture: fatal' ] );
 
 		// The locked-out case of §15.3: the admin request itself fatals.
 		setFatal( true );
