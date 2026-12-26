@@ -49,6 +49,16 @@ class LoaderTest extends WP_UnitTestCase {
 		PluginFixtures::remove_all();
 		unset( $_COOKIE[ Cookie::name() ], $_COOKIE[ LOGGED_IN_COOKIE ] );
 		parent::tear_down();
+		$this->forget_meta_snapshot();
+	}
+
+	/**
+	 * WordPress's test base keeps a snapshot of the meta registry on the test object, closures included. A failing
+	 * assertion puts this object in its exception trace, and the isolated child process cannot serialize a closure.
+	 */
+	private function forget_meta_snapshot(): void {
+		$property = new \ReflectionProperty( \WP_UnitTestCase_Base::class, 'original_meta_state' );
+		$property->setValue( $this, array() );
 	}
 
 	private function stored( string $option ): ?string {
