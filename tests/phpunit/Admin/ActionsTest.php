@@ -54,6 +54,7 @@ class ActionsTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down() {
+		Cookie::use_sender( null );
 		$_POST    = array();
 		$_REQUEST = array();
 		PluginFixtures::remove_all();
@@ -190,22 +191,41 @@ class ActionsTest extends WP_UnitTestCase {
 	}
 
 	public function test_start_sets_a_cookie_the_loader_accepts() {
-		if ( ! function_exists( 'xdebug_get_headers' ) || headers_sent() ) {
-			$this->markTestSkipped( 'Set-Cookie headers cannot be read in this run (needs xdebug_get_headers() and unsent headers).' );
-		}
+		$sent = array();
+		Cookie::use_sender(
+			static function ( $name, $value ) use ( &$sent ) {
+				$sent[] = array( $name, $value );
+			}
+		);
 		$this->call_handler( 'start' );
 		$session = $this->session();
 		$found   = array_values(
 			array_filter(
-				xdebug_get_headers(),
-				static fn ( $header ) => 0 === stripos( $header, 'Set-Cookie: ' . Cookie::name() . '=' )
+				$sent,
+				static fn ( $cookie ) => Cookie::name() === $cookie[0]
 			)
 		);
 		$this->assertCount( 1, $found );
-		$value = urldecode( explode( ';', substr( $found[0], strlen( 'Set-Cookie: ' . Cookie::name() . '=' ) ) )[0] );
+		$value = $found[0][1];
 		$this->assertSame( $session['token'], Cookie::verify( $value )['token'] ?? null );
 		$this->assertSame( $this->admin, Cookie::verify( $value )['user_id'] ?? null );
 		$this->assertSame( get_current_blog_id(), Cookie::verify( $value )['blog_id'] ?? null );
+	}
+
+	public function test_a_site_administrator_who_is_not_a_super_admin_is_refused() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only: on single site an administrator passes activate_plugins and may act.' );
+		}
+		$site_admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$this->assertFalse( is_super_admin( $site_admin ) );
+
+		wp_set_current_user( $site_admin );
+		foreach ( array( 'install', 'start', 'answer', 'end', 'keep_data' ) as $action ) {
+			$this->assertSame( 'die:403', $this->call_handler( $action, array( 'keep_data' => '1' ) ), $action );
+		}
+		$this->assertNull( SessionStore::for_user( $site_admin ) );
+		$this->assertNull( get_option( 'perfconflict_sessions', null ) );
+		$this->assertFalse( get_option( 'perfconflict_keep_data' ) );
 	}
 
 	public function test_answer_moves_on_and_refuses_the_same_step_twice() {
