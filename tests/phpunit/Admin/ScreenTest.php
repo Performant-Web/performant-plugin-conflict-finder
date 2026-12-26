@@ -260,4 +260,60 @@ class ScreenTest extends WP_UnitTestCase {
 		Screen::enqueue( 'tools_page_' . Screen::SLUG );
 		$this->assertTrue( wp_script_is( 'perfconflict-copy-note', 'enqueued' ) );
 	}
+
+	public function test_plugin_site_link_is_not_shown_for_a_javascript_plugin_uri(): void {
+		$file = $this->plugin_with_uri( 'javascript:alert(1)' );
+		$this->found_result( $file );
+		$out = $this->page();
+		$this->assertStringContainsString( 'Found it: Fixture: uri 1.0.0.', $out );
+		$this->assertStringNotContainsString( 'Plugin&#039;s site', $out );
+		$this->assertStringNotContainsString( 'javascript:', $out );
+	}
+
+	public function test_plugin_site_link_is_shown_for_an_https_plugin_uri(): void {
+		$file = $this->plugin_with_uri( 'https://example.org/' );
+		$this->found_result( $file );
+		$out = $this->page();
+		$this->assertStringContainsString( 'Plugin&#039;s site', $out );
+		$this->assertStringContainsString( 'href="https://example.org/"', $out );
+	}
+
+	/**
+	 * Writes an active fixture plugin whose Plugin URI header is $uri. Removed by PluginFixtures::remove_all().
+	 *
+	 * @param string $uri The Plugin URI header value.
+	 */
+	private function plugin_with_uri( string $uri ): string {
+		$slug = 'perfconflict-fixture-uri';
+		$dir  = WP_PLUGIN_DIR . '/' . $slug;
+		wp_mkdir_p( $dir );
+		file_put_contents( $dir . '/' . $slug . '.php', "<?php\n/**\n * Plugin Name: Fixture: uri\n * Version: 1.0.0\n * Plugin URI: $uri\n */\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- A temporary fixture.
+		wp_clean_plugins_cache();
+		$file = $slug . '/' . $slug . '.php';
+		PluginFixtures::activate( $file );
+		return $file;
+	}
+
+	/**
+	 * Stores a last result that names $file as the culprit, as the test flow does.
+	 *
+	 * @param string $file Plugin file.
+	 */
+	private function found_result( string $file ): void {
+		$record = Note::record(
+			array(
+				'type'    => 'culprit',
+				'plugin'  => $file,
+				'history' => array(
+					array(
+						'step'   => 0,
+						'off'    => array( $file ),
+						'answer' => 'fixed',
+					),
+				),
+			),
+			Inventory::active()
+		);
+		update_option( 'perfconflict_last_result', $record, false );
+	}
 }

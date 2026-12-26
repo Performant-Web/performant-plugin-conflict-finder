@@ -94,4 +94,19 @@ class InventoryTest extends WP_UnitTestCase {
 		$this->assertSame( array( self::MARKER ), array_keys( $active ) );
 		$this->assertTrue( $active[ self::MARKER ]['network'] );
 	}
+
+	public function test_a_saved_copy_with_only_active_plugins_still_lists_the_network_plugins_on_multisite() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only: the network-active list is read from the site option there.' );
+		}
+		PluginFixtures::activate( self::ADDON );
+		update_site_option( 'active_sitewide_plugins', array( self::MARKER => time() ) );
+		$GLOBALS['perfconflict_saved'] = array( 'active_plugins' => array( self::ADDON ) );
+
+		$active = Inventory::active();
+
+		$this->assertEqualsCanonicalizing( array( self::ADDON, self::MARKER ), array_keys( $active ) );
+		$this->assertTrue( $active[ self::MARKER ]['network'] );
+		$this->assertFalse( $active[ self::ADDON ]['network'] );
+	}
 }
