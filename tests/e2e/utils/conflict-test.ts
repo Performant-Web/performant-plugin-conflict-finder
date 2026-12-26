@@ -6,6 +6,7 @@ export const SCREEN = '/wp-admin/tools.php?page=performant-plugin-conflict-finde
 export const MARKER = 'perfconflict-fixture-marker';
 const PLUGINS = 'wp-content/plugins';
 const SOURCE = `${ PLUGINS }/performant-plugin-conflict-finder/tests/fixtures/plugins`;
+const LOADER = 'wp-content/mu-plugins/performant-plugin-conflict-finder-loader.php';
 
 /** Copy the fixture plugins (tests/fixtures/plugins) into the site and activate them with ours. */
 export function activateFixtures( slugs: string[] ): void {
@@ -15,11 +16,15 @@ export function activateFixtures( slugs: string[] ): void {
 	testsCli( `wp plugin activate ${ slugs.join( ' ' ) } performant-plugin-conflict-finder` );
 }
 
-/** Remove the fixture plugins, our loader and what a test left in our options. */
+/**
+ * Remove the fixture plugins, our loader and what a test left in our options.
+ * The last command fails the calling spec if the loader is still there: a wrong path in `rm -f` would
+ * otherwise pass silently, which is how the #53 cleanup bug survived.
+ */
 export function removeFixtures( slugs: string[] ): void {
 	testsCli(
 		`wp plugin deactivate ${ slugs.join( ' ' ) } || true; wp plugin delete ${ slugs.join( ' ' ) } || true; ` +
-			'rm -f wp-content/mu-plugins/performant-plugin-conflict-finder-loader.php; wp option delete perfconflict_last_result perfconflict_sessions || true'
+			`rm -f ${ LOADER }; wp option delete perfconflict_last_result perfconflict_sessions || true; test ! -e ${ LOADER }`
 	);
 }
 
