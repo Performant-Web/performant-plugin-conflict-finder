@@ -19,7 +19,7 @@ export function activateFixtures( slugs: string[] ): void {
 export function removeFixtures( slugs: string[] ): void {
 	testsCli(
 		`wp plugin deactivate ${ slugs.join( ' ' ) } || true; wp plugin delete ${ slugs.join( ' ' ) } || true; ` +
-			'rm -f wp-content/mu-plugins/perfconflict-loader.php; wp option delete perfconflict_last_result perfconflict_sessions || true'
+			'rm -f wp-content/mu-plugins/performant-plugin-conflict-finder-loader.php; wp option delete perfconflict_last_result perfconflict_sessions || true'
 	);
 }
 
